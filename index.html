@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Autonomous Fleet Operations Dashboard</title>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: #1e293b;
+            --text-main: #f8fafc;
+            --accent-blue: #38bdf8;
+            --status-moving: #4ade80;
+            --status-warn: #fbbf24;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            margin: 0;
+            padding: 20px;
+        }
+
+        header {
+            border-bottom: 2px solid var(--card-bg);
+            padding-bottom: 10px;
+            margin-bottom: 30px;
+        }
+
+        h1 { margin: 0; font-size: 24px; color: var(--accent-blue); }
+        .subtitle { margin: 5px 0 0 0; font-size: 14px; opacity: 0.7; }
+
+        .fleet-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+        }
+
+        .robot-card {
+            background-color: var(--card-bg);
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            border-top: 4px solid var(--accent-blue);
+        }
+
+        .robot-id { font-size: 20px; font-weight: bold; margin-bottom: 2px; }
+        .robot-model { font-size: 12px; opacity: 0.6; text-transform: uppercase; margin-bottom: 15px; }
+
+        .stat-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            font-size: 14px;
+        }
+
+        .stat-label { opacity: 0.7; }
+        .stat-value { font-weight: 600; }
+        
+        .status-pill {
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: bold;
+            background-color: var(--status-warn);
+            color: #000;
+        }
+        .status-moving { background-color: var(--status-moving); color: #000; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>Autonomous Fleet Operations Dashboard</h1>
+        <p class="subtitle">Live Telemetry System Monitor (Updating every 2 seconds)</p>
+    </header>
+
+    <main class="fleet-container" id="fleet-display">
+        <!-- Live robot cards will be injected here via JavaScript -->
+        <p>Connecting to backend telemetry stream...</p>
+    </main>
+
+    <script>
+        async function fetchFleetData() {
+            try {
+                // Fetch the JSON payload from your Node.js backend
+                const response = await fetch('http://localhost:3000/api/telemetry');
+                const fleetData = await response.json();
+                
+                const displayContainer = document.getElementById('fleet-display');
+                displayContainer.innerHTML = ''; // Clear old data
+
+                // Loop through each robot object in the JSON array
+                fleetData.forEach(robot => {
+                    const isMoving = robot.status === 'Moving';
+                    
+                    const cardHTML = `
+                        <div class="robot-card">
+                            <div class="robot-id">${robot.robotId}</div>
+                            <div class="robot-model">${robot.model}</div>
+                            
+                            <div class="stat-row">
+                                <span class="stat-label">Status</span>
+                                <span class="status-pill ${isMoving ? 'status-moving' : ''}">${robot.status}</span>
+                            </div>
+                            <div class="stat-row">
+                                <span class="stat-label">Battery Level</span>
+                                <span class="stat-value" style="color: ${robot.battery < 25 ? '#ef4444' : 'inherit'}">${robot.battery}%</span>
+                            </div>
+                            <div class="stat-row">
+                                <span class="stat-label">Velocity</span>
+                                <span class="stat-value">${robot.speed} m/s</span>
+                            </div>
+                            <div class="stat-row">
+                                <span class="stat-label">Coordinates</span>
+                                <span class="stat-value">${robot.location}</span>
+                            </div>
+                        </div>
+                    `;
+                    displayContainer.innerHTML += cardHTML;
+                });
+            } catch (error) {
+                console.error("Error connecting to telemetry server:", error);
+                document.getElementById('fleet-display').innerHTML = 
+                    `<p style="color: #ef4444;">[ERROR] Cannot connect to local Node.js server. Ensure server.js is running.</p>`;
+            }
+        }
+
+        // Run immediately when page loads
+        fetchFleetData();
+        // Poll backend API every 2000 milliseconds (2 seconds)
+        setInterval(fetchFleetData, 2000);
+    </script>
+</body>
+</html>
